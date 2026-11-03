@@ -1,5 +1,5 @@
 {
-  "key.categories.aboutfaceeasyplace": "About Face Easy Place",
+  "key.category.aboutfaceeasyplace.main": "About Face Easy Place",
   "key.aboutfaceeasyplace.toggle": "Toggle placement alignment",
   "config.aboutfaceeasyplace.title": "About Face Easy Place",
   "config.aboutfaceeasyplace.enabled": "Align Easy Place orientation",
@@ -16,7 +16,7 @@
   "text.aboutfaceeasyplace.hinge_blocked": "Skipped %s: the door beside it decides its hinge. Place this one first",
   "text.aboutfaceeasyplace.protocol_negotiated": "Litematica is using its %s placement protocol; if blocks fail to appear, set easyPlaceProtocolVersion to Auto",
   "text.aboutfaceeasyplace.tweakeroo_fighting": "Tweakeroo's Accurate Block Placement is on: turn it off while Easy Placing, it overrides block facing",
-  "key.aboutfaceeasyplace.toggle_substitutes": "Toggle substitutes in the selected placement",
+  "key.aboutfaceeasyplace.toggle_substitutes": "Toggle placement substitutes",
   "config.aboutfaceeasyplace.substitutions": "Block substitutes…",
   "config.aboutfaceeasyplace.substitutions.tip": "Let Easy Place and the verifier accept other blocks in place of a schematic's, from profiles you make, placement by placement.",
   "text.aboutfaceeasyplace.substitutes_on": "Substitutes on in %s",
