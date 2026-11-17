@@ -47,7 +47,7 @@ dependencies {
     modCompileOnly("curse.maven:malilib-${property("malilib_curse_project")}:${property("malilib_curse_file")}")
 }
 
-// Minecraft 26.3 is built for Java 25, and the mixins here weave into its classes, so the mod has
+// Minecraft 26.x is built for Java 25, and the mixins here weave into its classes, so the mod has
 // to be compiled for the same release rather than an older one.
 val javaVersion = JavaVersion.VERSION_25
 
@@ -86,7 +86,7 @@ tasks.processResources {
 }
 
 tasks.jar {
-    from("LICENSE") { rename { "${it}_${base.archivesName.get()}" } }
+    from(rootProject.file("LICENSE")) { rename { "${it}_${base.archivesName.get()}" } }
 }
 
 // In-game test: `gradlew runClientGameTest` builds a small schematic in a test world with

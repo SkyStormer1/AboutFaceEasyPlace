@@ -8,9 +8,14 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.ContainerInput
+//? if <26.3 {
+/*import net.minecraft.world.item.AxeItem
+*///?}
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
+//? if >=26.3 {
 import net.minecraft.world.item.component.BlockTransformers
+//?}
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
 
@@ -154,7 +159,11 @@ object Stripping {
     }
 
     private fun usableAxe(stack: ItemStack): Boolean =
+        //? if >=26.3 {
         stack.get(DataComponents.BLOCK_TRANSFORMER)?.`is`(BlockTransformers.AXE) == true &&
+        //?} else {
+        /*stack.item is AxeItem &&
+        *///?}
             (!stack.isDamageableItem || stack.damageValue < stack.maxDamage - 1)
 
     fun forget() = expected.clear()

@@ -7,7 +7,11 @@ import net.minecraft.world.level.block.DoorBlock
 import net.minecraft.world.level.block.FenceGateBlock
 import net.minecraft.world.level.block.LeverBlock
 import net.minecraft.world.level.block.NoteBlock
+//? if >=26.3 {
 import net.minecraft.world.level.block.RedstoneWireBlock
+//?} else {
+/*import net.minecraft.world.level.block.RedStoneWireBlock as RedstoneWireBlock
+*///?}
 import net.minecraft.world.level.block.RepeaterBlock
 import net.minecraft.world.level.block.TrapDoorBlock
 import net.minecraft.world.level.block.state.BlockState

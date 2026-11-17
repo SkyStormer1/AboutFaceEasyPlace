@@ -51,9 +51,15 @@ public class AxisBlocksGameTest implements FabricClientGameTest {
     private static final Direction.Axis[] AXES = Direction.Axis.values();
 
     private static final Block[] PLACED = {
+            //? if >=26.3 {
             Blocks.POPLAR_WOOD, Blocks.STRIPPED_POPLAR_WOOD, Blocks.OAK_WOOD, Blocks.STRIPPED_OAK_WOOD,
             Blocks.PALE_OAK_WOOD, Blocks.CHERRY_WOOD, Blocks.CRIMSON_HYPHAE, Blocks.STRIPPED_WARPED_HYPHAE,
             Blocks.POPLAR_LOG, Blocks.OAK_LOG, Blocks.STRIPPED_OAK_LOG,
+            //?} else {
+            /*Blocks.CHERRY_WOOD, Blocks.STRIPPED_CHERRY_WOOD, Blocks.OAK_WOOD, Blocks.STRIPPED_OAK_WOOD,
+            Blocks.PALE_OAK_WOOD, Blocks.CHERRY_WOOD, Blocks.CRIMSON_HYPHAE, Blocks.STRIPPED_WARPED_HYPHAE,
+            Blocks.CHERRY_LOG, Blocks.OAK_LOG, Blocks.STRIPPED_OAK_LOG,
+            *///?}
     };
 
     @Override

@@ -34,6 +34,13 @@ import java.util.Set;
  * wood you already have is used as it is, and with no axe, or one about to break, nothing goes down.
  */
 public class StrippingGameTest implements FabricClientGameTest {
+    /** The wood the test strips: poplar on 26.3, where it is new; cherry before that. */
+    //? if >=26.3 {
+    private static final String WOOD = "poplar";
+    //?} else {
+    /*private static final String WOOD = "cherry";
+    *///?}
+
 
     private static final Logger LOG = LoggerFactory.getLogger("StrippingGameTest");
     private static final int Y = 100;
@@ -72,7 +79,11 @@ public class StrippingGameTest implements FabricClientGameTest {
         context.waitTicks(20);
 
         Block[] wanted = {
+                //? if >=26.3 {
                 Blocks.STRIPPED_POPLAR_WOOD, Blocks.STRIPPED_OAK_LOG, Blocks.STRIPPED_CRIMSON_HYPHAE, Blocks.STRIPPED_POPLAR_WOOD,
+                //?} else {
+                /*Blocks.STRIPPED_CHERRY_WOOD, Blocks.STRIPPED_OAK_LOG, Blocks.STRIPPED_CRIMSON_HYPHAE, Blocks.STRIPPED_CHERRY_WOOD,
+                *///?}
                 Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_BIRCH_WOOD,
         };
         context.runOnClient(c -> {
@@ -95,7 +106,7 @@ public class StrippingGameTest implements FabricClientGameTest {
         context.waitTicks(40);
 
         // The axe in the hotbar.
-        give(context, server, "give @a poplar_wood 16", "give @a iron_axe");
+        give(context, server, "give @a " + WOOD + "_wood 16", "give @a iron_axe");
         row(context, server, 0, wanted[0], true, failures);
         int damage = context.computeOnClient(c -> damageOfFirstAxe(c.player));
         LOG.info("axe damage after six strips: {} (want 6)", damage);
@@ -114,7 +125,7 @@ public class StrippingGameTest implements FabricClientGameTest {
         row(context, server, 2, wanted[2], true, failures);
 
         // Stripped wood in the inventory is used, and the axe is left alone.
-        give(context, server, "give @a stripped_poplar_wood 16", "give @a poplar_wood 16", "give @a iron_axe");
+        give(context, server, "give @a stripped_" + WOOD + "_wood 16", "give @a " + WOOD + "_wood 16", "give @a iron_axe");
         row(context, server, 3, wanted[3], true, failures);
         int unused = context.computeOnClient(c -> damageOfFirstAxe(c.player));
         LOG.info("axe damage with stripped wood to hand: {} (want 0)", unused);
