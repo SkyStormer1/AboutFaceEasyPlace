@@ -84,13 +84,23 @@ abstract class FramedScreen(title: Component) : Screen(title) {
         rebuildWidgets()
     }
 
+    //? if >=26.4 {
+    /*override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
+    *///?} else {
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    //?}
         val top = top()
         val bottom = bottom()
         // Widgets scrolled under a bar are cut off there, and cannot be hovered through it.
         val inside = mouseY in top until bottom
         graphics.enableScissor(0, top, width, bottom)
+        //? if >=26.4 {
+        /*scrolled.forEach { if (inside) it.extractRenderState(graphics) else graphics.extractWithoutMouse { it.extractRenderState(graphics) } }
+        *///?} else {
         scrolled.forEach { it.extractRenderState(graphics, mouseX, if (inside) mouseY else OUTSIDE, partialTick) }
+        //?}
         graphics.disableScissor()
 
         graphics.fill(0, top - 1, width, top, EDGE_DARK)
@@ -98,7 +108,11 @@ abstract class FramedScreen(title: Component) : Screen(title) {
         graphics.fill(0, top, width, top + 1, EDGE_LIGHT)
         graphics.fill(0, bottom - 1, width, bottom, EDGE_LIGHT)
         graphics.centeredText(font, title, width / 2, (HEADER - font.lineHeight) / 2, TITLE)
+        //? if >=26.4 {
+        /*fixed.forEach { it.extractRenderState(graphics) }
+        *///?} else {
         fixed.forEach { it.extractRenderState(graphics, mouseX, mouseY, partialTick) }
+        //?}
 
         if (maxScroll() > 0) {
             val left = barLeft()
