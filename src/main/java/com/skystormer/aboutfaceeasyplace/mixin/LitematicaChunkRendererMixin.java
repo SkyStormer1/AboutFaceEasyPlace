@@ -3,6 +3,9 @@ package com.skystormer.aboutfaceeasyplace.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.skystormer.aboutfaceeasyplace.Substitutions;
+//? if >=26.4 {
+/*import fi.dy.masa.litematica.render.schematic.cache.ChunkCacheSchematic;
+*///?} else
 import fi.dy.masa.litematica.render.schematic.ChunkCacheSchematic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,12 +26,18 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(targets = "fi.dy.masa.litematica.render.schematic.ChunkRendererSchematicVbo", remap = false)
 public abstract class LitematicaChunkRendererMixin {
 
+    // Litematica 0.30 (26.4) moved the chunk cache into a package of its own.
+    //? if >=26.4 {
+    /*private static final String GET_BLOCK_STATE = "Lfi/dy/masa/litematica/render/schematic/cache/ChunkCacheSchematic;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;";
+    *///?} else
+    private static final String GET_BLOCK_STATE = "Lfi/dy/masa/litematica/render/schematic/ChunkCacheSchematic;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;";
+
     @Shadow
     protected ChunkCacheSchematic clientWorldView;
 
     @WrapOperation(
             method = "renderBlocksAndOverlay",
-            at = @At(value = "INVOKE", target = "Lfi/dy/masa/litematica/render/schematic/ChunkCacheSchematic;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
+            at = @At(value = "INVOKE", target = GET_BLOCK_STATE),
             require = 0
     )
     private BlockState aboutFaceEasyPlace$substitutesLookFinished(ChunkCacheSchematic view, BlockPos pos, Operation<BlockState> original) {

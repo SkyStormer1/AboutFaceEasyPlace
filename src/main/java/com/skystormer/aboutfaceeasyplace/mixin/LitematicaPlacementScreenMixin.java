@@ -36,15 +36,23 @@ public abstract class LitematicaPlacementScreenMixin {
         ButtonOnOff toggle = new ButtonOnOff(x, y, width - 22, false, "aboutfaceeasyplace.litematica.substitutes",
                 Substitutions.INSTANCE.choiceFor(placement).getOn(),
                 Component.translatable("gui.aboutfaceeasyplace.switch.tip").getString());
-        gui.addButton(toggle, (button, mouseButton) -> {
+        Runnable flip = () -> {
             boolean on = !Substitutions.INSTANCE.choiceFor(placement).getOn();
             Substitutions.INSTANCE.setOn(placement, on);
             toggle.updateDisplayString(on);
-        });
+        };
+        // MaLiLib 0.31 (26.4) button handlers say whether they handled the click.
+        //? if >=26.4 {
+        /*gui.addButton(toggle, (button, mouseButton) -> { flip.run(); return true; });
+        *///?} else
+        gui.addButton(toggle, (button, mouseButton) -> flip.run());
 
         ButtonGeneric profilesButton = new ButtonGeneric(x + width - 20, y, 20, 20, "…",
                 Component.translatable("gui.aboutfaceeasyplace.profiles_button.tip").getString());
-        gui.addButton(profilesButton, (button, mouseButton) ->
-                Minecraft.getInstance().gui.setScreen(new PlacementProfilesScreen((Screen) (Object) gui, placement)));
+        Runnable openProfiles = () -> Minecraft.getInstance().gui.setScreen(new PlacementProfilesScreen((Screen) (Object) gui, placement));
+        //? if >=26.4 {
+        /*gui.addButton(profilesButton, (button, mouseButton) -> { openProfiles.run(); return true; });
+        *///?} else
+        gui.addButton(profilesButton, (button, mouseButton) -> openProfiles.run());
     }
 }

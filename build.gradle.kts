@@ -27,7 +27,19 @@ repositories {
         name = "CurseMaven"
         content { includeGroup("curse.maven") }
     }
+    // masa's own maven, for versions that name litematica_coords / malilib_coords instead.
+    maven("https://masa.dy.fi/maven/sakura-ryoko") {
+        name = "Masa"
+        content { includeGroupAndSubgroups("fi.dy.masa") }
+    }
 }
+
+// Litematica and MaLiLib to compile against: maven coordinates where a version gives them, else
+// the CurseForge file ids.
+val litematicaDep = findProperty("litematica_coords") as String?
+    ?: "curse.maven:litematica-${property("litematica_curse_project")}:${property("litematica_curse_file")}"
+val malilibDep = findProperty("malilib_coords") as String?
+    ?: "curse.maven:malilib-${property("malilib_curse_project")}:${property("malilib_curse_file")}"
 
 dependencies {
     minecraft("com.mojang:minecraft:${property("minecraft_version")}")
@@ -43,8 +55,8 @@ dependencies {
     // Compile-time only: the block substitution hooks name Litematica's classes. Litematica is
     // required at runtime anyway, and every hook is optional, so a Litematica that has moved on
     // only turns substitution off.
-    modCompileOnly("curse.maven:litematica-${property("litematica_curse_project")}:${property("litematica_curse_file")}")
-    modCompileOnly("curse.maven:malilib-${property("malilib_curse_project")}:${property("malilib_curse_file")}")
+    modCompileOnly(litematicaDep) { isTransitive = false }
+    modCompileOnly(malilibDep) { isTransitive = false }
 }
 
 // Minecraft 26.x is built for Java 25, and the mixins here weave into its classes, so the mod has
@@ -102,10 +114,11 @@ fabricApi {
 }
 
 dependencies {
-    val litematica = "curse.maven:litematica-${property("litematica_curse_project")}:${property("litematica_curse_file")}"
-    val malilib = "curse.maven:malilib-${property("malilib_curse_project")}:${property("malilib_curse_file")}"
-    "gametestCompileOnly"(litematica)
-    "gametestCompileOnly"(malilib)
-    modLocalRuntime(litematica)
-    modLocalRuntime(malilib)
+    val litematica = litematicaDep
+    val malilib = malilibDep
+    // Only the jars themselves: masa's maven lists libraries the jars already carry inside them.
+    "gametestCompileOnly"(litematica) { isTransitive = false }
+    "gametestCompileOnly"(malilib) { isTransitive = false }
+    modLocalRuntime(litematica) { isTransitive = false }
+    modLocalRuntime(malilib) { isTransitive = false }
 }
