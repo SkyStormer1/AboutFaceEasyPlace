@@ -34,7 +34,7 @@
     "fabric-api": "*",
     "fabric-language-kotlin": ">=${fabric_kotlin_version}",
     "litematica": ">=${litematica_version}",
-    "minecraft": "${minecraft_version}",
+    "minecraft": "${minecraft_range}",
     "java": ">=${java_version}"
   },
   "suggests": {

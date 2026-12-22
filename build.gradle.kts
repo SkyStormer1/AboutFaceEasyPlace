@@ -84,6 +84,7 @@ java {
 val resourceProperties = mapOf(
     "version" to version,
     "minecraft_version" to property("minecraft_version"),
+    "minecraft_range" to (findProperty("minecraft_range") ?: property("minecraft_version")),
     "loader_version" to property("loader_version"),
     "fabric_kotlin_version" to property("fabric_kotlin_version"),
     "java_version" to javaVersion.majorVersion,
