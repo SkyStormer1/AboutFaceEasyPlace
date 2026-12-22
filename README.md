@@ -8,8 +8,8 @@
 
 **Litematica's Easy Place, with every block facing the right way on a vanilla server.**
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.3-62B47A?style=for-the-badge&logo=minecraft&logoColor=white)](https://www.minecraft.net/)
-[![Fabric](https://img.shields.io/badge/Fabric-0.19.5+-DBD0B4?style=for-the-badge&logo=fabric&logoColor=333)](https://fabricmc.net/)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.2%20%7C%2026.3%20%7C%2026.4-62B47A?style=for-the-badge&logo=minecraft&logoColor=white)](https://www.minecraft.net/)
+[![Fabric](https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=for-the-badge&logo=fabric&logoColor=333)](https://fabricmc.net/)
 [![Litematica](https://img.shields.io/badge/Requires-Litematica-9B59B6?style=for-the-badge)](https://github.com/sakura-ryoko/litematica)
 [![Client only](https://img.shields.io/badge/Client--side-No%20server%20mod-4A90D9?style=for-the-badge)](#installing)
 [![Licence](https://img.shields.io/badge/Licence-MIT-555?style=for-the-badge)](LICENSE)
@@ -100,16 +100,19 @@ floor is not built yet: it waits for it rather than going on some other surface.
 
 ## Installing
 
-Drop the jar from the [latest release](https://github.com/SkyStormer1/AboutFaceEasyPlace/releases/latest)
-into `.minecraft/mods` alongside:
+There is a jar for each Minecraft version. Download the one for yours from the
+[releases page](https://github.com/SkyStormer1/AboutFaceEasyPlace/releases) and drop it into
+`.minecraft/mods` alongside:
 
-| | |
-|:--|:--|
-| [Fabric Loader](https://fabricmc.net/use/) | 0.19.5+ |
-| [Fabric API](https://modrinth.com/mod/fabric-api) | |
-| [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) | |
-| **[Litematica](https://github.com/sakura-ryoko/litematica)** + **MaLiLib** | **0.29.0+ — required** |
-| [Mod Menu](https://modrinth.com/mod/modmenu) | optional, for the settings screen |
+| | 26.2 | 26.3 | 26.4 and 26.4.1 |
+|:--|:--:|:--:|:--:|
+| [Fabric Loader](https://fabricmc.net/use/) | 0.19.3+ | 0.19.5+ | 0.20.1+ |
+| [Fabric API](https://modrinth.com/mod/fabric-api) | for 26.2 | for 26.3 | for your version |
+| [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) | 1.13.12+ | 1.14.1+ | 1.14.1+ |
+| **[Litematica](https://github.com/sakura-ryoko/litematica)** + **MaLiLib** (required) | **0.28.0+** | **0.29.0+** | **0.30.0+** (0.30.2+ on 26.4.1) |
+| [Mod Menu](https://modrinth.com/mod/modmenu) (optional, for the settings screen) | for 26.2 | for 26.3 | for your version |
+
+The Litematica versions are Litematica's own; use the MaLiLib release that goes with it.
 
 In Litematica's settings, leave `easyPlaceProtocolVersion` on **Auto**. That is how Litematica tells
 a vanilla server from a Carpet or Servux one, and this mod stays out of the way on the latter.
@@ -170,11 +173,17 @@ Litematica's material list still lists the schematic's blocks.
 Requires **JDK 25** or newer.
 
 ```bash
-./gradlew build      # jar lands in build/libs/
+./gradlew build          # a jar for every Minecraft version
+./gradlew :26.4:build    # just the one for 26.4 and 26.4.1
 ```
 
-Litematica and malilib are fetched from CurseMaven at build time, for compiling only; they are not
-bundled in the jar.
+Each jar lands in `versions/<minecraft version>/build/libs/`. There is one source tree for all of
+them, built with [Stonecutter](https://stonecutter.kikugie.dev/): lines that differ between versions
+are marked with `//?` comments, and each version's dependencies are in
+`versions/<minecraft version>/gradle.properties`.
+
+Litematica and MaLiLib are fetched at build time, for compiling only; they are not bundled in the
+jar.
 
 ---
 
