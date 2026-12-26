@@ -27,7 +27,8 @@
     ]
   },
   "mixins": [
-    "aboutfaceeasyplace.mixins.json"
+    "aboutfaceeasyplace.mixins.json",
+    "aboutfaceeasyplace.litematica.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=${loader_version}",

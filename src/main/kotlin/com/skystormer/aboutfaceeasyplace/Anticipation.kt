@@ -37,6 +37,8 @@ object Anticipation {
         val connection = minecraft.connection ?: return clear()
         if (!Config.enabled || Litematica.unavailable) return release(player)
         if (RotationHold.busy) return
+        // A bow let go under a claim would shoot along it.
+        if (player.isUsingItem) return release(player)
         if (minecraft.gui.screen() != null || !Litematica.easyPlaceActive() || !Engagement.shouldAlign()) {
             return release(player)
         }

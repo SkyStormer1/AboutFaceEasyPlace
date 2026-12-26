@@ -34,21 +34,23 @@ public class ConfigScreen extends Screen {
     @Override
     protected void init() {
         int left = this.width / 2 - WIDTH / 2;
-        int top = Math.max(40, this.height / 2 - (ROW + GAP) * 3);
+        // Eight rows with the gap before Done, which must stay on screen in a small window too.
+        int gap = Math.max(1, Math.min(GAP, (this.height - 34 - ROW * 7) / 8));
+        int top = Math.max(30, this.height / 2 - (ROW + gap) * 3);
 
-        this.addRenderableWidget(new StringWidget(left, top - 28, WIDTH, ROW, this.getTitle(), this.font));
+        this.addRenderableWidget(new StringWidget(left, top - 24, WIDTH, ROW, this.getTitle(), this.font));
 
         int y = top;
         this.addRenderableWidget(toggle(left, y, "enabled", Config.getEnabled(), Config::setEnabled));
-        y += ROW + GAP;
+        y += ROW + gap;
         this.addRenderableWidget(toggle(left, y, "skip_impossible", Config.getSkipImpossible(), Config::setSkipImpossible));
-        y += ROW + GAP;
+        y += ROW + gap;
         this.addRenderableWidget(toggle(left, y, "show_messages", Config.getShowMessages(), Config::setShowMessages));
-        y += ROW + GAP;
+        y += ROW + gap;
         this.addRenderableWidget(toggle(left, y, "verbose_logging", Config.getVerboseLogging(), Config::setVerboseLogging));
-        y += ROW + GAP;
+        y += ROW + gap;
         this.addRenderableWidget(toggle(left, y, "auto_strip", Config.getAutoStrip(), Config::setAutoStrip));
-        y += ROW + GAP;
+        y += ROW + gap;
         this.addRenderableWidget(
                 Button.builder(Component.translatable("config.aboutfaceeasyplace.substitutions"), button -> {
                             Config.save();
@@ -57,7 +59,7 @@ public class ConfigScreen extends Screen {
                         .bounds(left, y, WIDTH, ROW)
                         .tooltip(Tooltip.create(Component.translatable("config.aboutfaceeasyplace.substitutions.tip")))
                         .build());
-        y += (ROW + GAP) * 2;
+        y += ROW + gap * 2;
 
         this.addRenderableWidget(
                 Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())

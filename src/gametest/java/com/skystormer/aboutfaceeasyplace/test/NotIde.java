@@ -1,6 +1,7 @@
 package com.skystormer.aboutfaceeasyplace.test;
 
 import net.fabricmc.api.ClientModInitializer;
+//? if <26.4
 import net.minecraft.SharedConstants;
 
 /**
@@ -10,6 +11,8 @@ import net.minecraft.SharedConstants;
 public class NotIde implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        // 26.4 has no such switch.
+        //? if <26.4
         SharedConstants.IS_RUNNING_IN_IDE = false;
     }
 }

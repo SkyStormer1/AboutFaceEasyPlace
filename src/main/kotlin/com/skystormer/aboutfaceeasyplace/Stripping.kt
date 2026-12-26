@@ -115,7 +115,10 @@ object Stripping {
                 if (entry.clicks >= MAX_CLICKS) {
                     Log.warn("{} at {} is still not stripped after {} clicks with an axe", entry.source.descriptionId, entry.pos, entry.clicks)
                     entries.remove()
-                } else if (strip(minecraft, player, entry.pos)) {
+                } else if (axeSlot(player) != null && axeSlot(player, unanswered(level)) == null) {
+                    // Its last uses are already spoken for by clicks the server has not answered yet.
+                    entry.quiet = RETRY_TICKS
+                } else if (strip(minecraft, player, entry.pos, unanswered(level))) {
                     entry.clicks++
                     entry.quiet = 0
                 } else {
@@ -127,10 +130,10 @@ object Stripping {
     }
 
     /** One click on [pos] with an axe in the main hand, wherever in the inventory it is kept; false with no axe. */
-    private fun strip(minecraft: Minecraft, player: LocalPlayer, pos: BlockPos): Boolean {
+    private fun strip(minecraft: Minecraft, player: LocalPlayer, pos: BlockPos, unanswered: Int): Boolean {
         val gameMode = minecraft.gameMode ?: return false
         val connection = minecraft.connection ?: return false
-        val slot = axeSlot(player) ?: return false
+        val slot = axeSlot(player, unanswered) ?: return false
         val inventory = player.inventory
         val selected = inventory.selectedSlot
         // A shield in the other hand stops an axe stripping, unless the player is crouching.
@@ -151,20 +154,27 @@ object Stripping {
         return true
     }
 
-    /** Where the axe to use is: the one in the hand if that will do, or else the first in the inventory. */
-    private fun axeSlot(player: LocalPlayer): Int? {
+    /** Clicks made that have not stripped their block yet: only then is the use they cost counted on the axe. */
+    private fun unanswered(level: net.minecraft.world.level.Level): Int =
+        expected.count { it.clicks > 0 && level.getBlockState(it.pos).block === it.source }
+
+    /**
+     * Where the axe to use is: the one in the hand if that will do, or else the first in the inventory.
+     * Of its uses [spoken] are taken already.
+     */
+    private fun axeSlot(player: LocalPlayer, spoken: Int = 0): Int? {
         val inventory = player.inventory
-        if (usableAxe(inventory.getItem(inventory.selectedSlot))) return inventory.selectedSlot
-        return (0 until Inventory.INVENTORY_SIZE).firstOrNull { usableAxe(inventory.getItem(it)) }
+        if (usableAxe(inventory.getItem(inventory.selectedSlot), spoken)) return inventory.selectedSlot
+        return (0 until Inventory.INVENTORY_SIZE).firstOrNull { usableAxe(inventory.getItem(it), spoken) }
     }
 
-    private fun usableAxe(stack: ItemStack): Boolean =
+    private fun usableAxe(stack: ItemStack, spoken: Int): Boolean =
         //? if >=26.3 {
         stack.get(DataComponents.BLOCK_TRANSFORMER)?.`is`(BlockTransformers.AXE) == true &&
         //?} else {
         /*stack.item is AxeItem &&
         *///?}
-            (!stack.isDamageableItem || stack.damageValue < stack.maxDamage - 1)
+            (!stack.isDamageableItem || stack.damageValue + spoken < stack.maxDamage - 1)
 
     fun forget() = expected.clear()
 }

@@ -36,7 +36,7 @@ class SubstitutionsScreen(parent: Screen?) : SubstitutesFrame(parent, Component.
                 .tooltip(Tooltip.create(Component.translatable("gui.aboutfaceeasyplace.profile.tip", profile.groups.size)))
                 .build())
             addRenderableWidget(deleteButton(left + WIDTH - delete, y, delete) {
-                Substitutions.profiles.remove(profile)
+                Substitutions.remove(profile)
                 Substitutions.changed()
                 rebuildWidgets()
             })
