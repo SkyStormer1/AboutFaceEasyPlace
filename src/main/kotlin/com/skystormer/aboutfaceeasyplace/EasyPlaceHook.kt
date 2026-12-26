@@ -10,9 +10,9 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.context.BlockPlaceContext
+import net.minecraft.world.level.block.FenceGateBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 
@@ -133,6 +133,12 @@ object EasyPlaceHook {
 
         val stack = player.getItemInHand(hand)
         val item = stack.item as? BlockItem ?: return null
+        // A finished candle that another would be added to. Looked for on the block itself, as the
+        // space in front of it is what counts for the rest.
+        if (interactive && Aligner.alreadyThere(clicked, schematic.getBlockState(hit.blockPos)) && clicked.canBeReplaced(BlockPlaceContext(player, hand, stack, hit))) {
+            Log.detail("swallowed a click that would have added to the finished {} at {}", clicked, hit.blockPos)
+            return InteractionResult.FAIL
+        }
         // Where the block would go. An interactive block would be used rather than placed
         // against, so for one of those it is the space in front of the face that was clicked.
         val targetPos = if (interactive) hit.blockPos.relative(hit.direction) else BlockPlaceContext(player, hand, stack, hit).clickedPos
@@ -199,15 +205,13 @@ object EasyPlaceHook {
             }
 
             is Aligner.Outcome.Unsolvable -> {
-                if (isUpperHalf(outcome.wanted)) {
-                    // Litematica aiming at the top half of a door or a tall plant. Placing there
-                    // would put the whole thing a block too high; the lower half is what places it.
-                    return InteractionResult.FAIL
-                }
+                // Litematica aiming at the top half of a door or a tall plant, or the head of a bed.
+                if (Aligner.isOtherHalf(outcome.wanted)) return InteractionResult.FAIL
                 Log.warn(
-                    "cannot place {} at {} the way the schematic asks for. The nearest any legal " +
+                    "cannot place {}{} the way the schematic asks for. The nearest any legal " +
                         "click and look could get was {}. The placement was {}.{}",
-                    outcome.wanted, outcome.pos, outcome.closest ?: "nothing",
+                    // Where only for a log that was asked for: people share theirs.
+                    outcome.wanted, if (Log.detailed) " at ${outcome.pos}" else "", outcome.closest ?: "nothing",
                     if (Config.skipImpossible) "skipped" else "left to Litematica",
                     when {
                         outcome.hingeOnly -> " Only the hinge is wrong, and a door's hinge is decided by the " +
@@ -464,9 +468,30 @@ object EasyPlaceHook {
         val count = minOf(uses, Clicks.left)
         if (count == 0) return 0
 
-        useBlock(gameMode, player, connection, pos, sneak = false, times = count)
+        facingAlong(player, connection, player.level().getBlockState(pos)) {
+            useBlock(gameMode, player, connection, pos, sneak = false, times = count)
+        }
         Clicks.used(ServerTick.latest(player))
         return count
+    }
+
+    /**
+     * Runs [action], a use of [state], facing as a fence gate does: one opened by a player who faces
+     * against it swings round to face them. Straight after its placement the claim for that still
+     * stands, but a use that had to wait goes out under the player's own rotation.
+     */
+    private inline fun facingAlong(player: LocalPlayer, connection: ClientPacketListener, state: BlockState, action: () -> Unit) {
+        val gate = state.takeIf { it.block is FenceGateBlock }?.getValue(BlockStateProperties.HORIZONTAL_FACING)
+        if (gate == null || player.direction != gate.opposite) return action()
+        val realYaw = player.yRot
+        RotationHold.send(Aligner.Rotation(gate.toYRot(), player.xRot), player, connection)
+        player.yRot = gate.toYRot()
+        try {
+            action()
+        } finally {
+            player.yRot = realYaw
+            RotationHold.restore(player, connection)
+        }
     }
 
     /** Where [hit] would put a block. */
@@ -496,10 +521,6 @@ object EasyPlaceHook {
             connection.send(ServerboundPlayerInputPacket(sent))
         }
     }
-
-    private fun isUpperHalf(state: BlockState) =
-        state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) &&
-            state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER
 
     /** Forgets what was said about this server, for when the next one is a different one. */
     fun forget() {

@@ -74,7 +74,7 @@ object Config {
         } catch (e: Exception) {
             // A config that cannot be read is not worth failing to start over. The defaults are
             // the ones most people would pick anyway.
-            Log.warn("could not read {}; using defaults. ({})", path, e.toString())
+            Log.warn("could not read {}; using defaults, and kept it as {}. ({})", path, SettingsFile.keepAside(path)?.fileName, e.toString())
         }
     }
 
@@ -82,7 +82,6 @@ object Config {
     fun save() {
         val path = file
         try {
-            Files.createDirectories(path.parent)
             val json = JsonObject().apply {
                 addProperty("enabled", enabled)
                 addProperty("skipImpossible", skipImpossible)
@@ -90,7 +89,7 @@ object Config {
                 addProperty("verboseLogging", verboseLogging)
                 addProperty("autoStrip", autoStrip)
             }
-            Files.writeString(path, GSON.toJson(json))
+            SettingsFile.write(path, GSON.toJson(json))
         } catch (e: Exception) {
             Log.warn("could not write {}. ({})", path, e.toString())
         }

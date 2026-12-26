@@ -12,9 +12,14 @@ import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.block.BaseRailBlock
 import net.minecraft.world.level.block.DoorBlock
+import net.minecraft.world.level.block.MultifaceBlock
 import net.minecraft.world.level.block.SlabBlock
+import net.minecraft.world.level.block.VineBlock
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.block.state.properties.BedPart
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
+import net.minecraft.world.level.block.state.properties.BooleanProperty
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf
 import net.minecraft.world.level.block.state.properties.Property
 import net.minecraft.world.level.block.state.properties.RailShape
 import net.minecraft.world.level.block.state.properties.SlabType
@@ -227,6 +232,10 @@ object Aligner {
         // skull, a torch item a wall torch.
         if (wanted.isAir || wanted.block.asItem() !== item) return Outcome.LeaveAlone(Skip.WRONG_BLOCK)
 
+        // Placing here would put the whole thing a block too high, or a block too far along: the lower
+        // half of a door, or the foot of a bed, is what places it.
+        if (isOtherHalf(wanted)) return Outcome.Unsolvable(targetPos, wanted, closest = null, hingeOnly = false)
+
         val level = player.level()
         val existing = level.getBlockState(targetPos)
         if (alreadyThere(existing, wanted)) return Outcome.AlreadyThere(targetPos, wanted)
@@ -251,7 +260,7 @@ object Aligner {
         val originalUsable = usable(player, hand, stack, original, targetPos)
         // Nothing to orient, nothing to set by using it afterwards, and nothing wrong with the
         // click: the cheap way out, which is most blocks in most builds.
-        if (required.isEmpty() && originalUsable && !Adjustments.hasAdjustable(wanted)) {
+        if (required.isEmpty() && originalUsable && !Adjustments.hasAdjustable(wanted) && !growsOnFaces(wanted)) {
             return Outcome.LeaveAlone(Skip.NO_ORIENTATION)
         }
 
@@ -265,7 +274,10 @@ object Aligner {
         // the ones that can be placed without a hold.
         val tried = ArrayList<Pair<Placement, BlockState>>(64)
         var producedAnything = false
+        var strayed = false
         var simulations = 0
+        // Whether either pass stopped before it had tried everything.
+        var cutShort = false
 
         val realYaw = player.yRot
         val realPitch = player.xRot
@@ -299,7 +311,10 @@ object Aligner {
             search@ for (hit in hits) {
                 for (rotation in rotations) {
                     for (sneak in sneaks) {
-                        if (simulations >= SIMULATION_BUDGET) break@search
+                        if (simulations >= SIMULATION_BUDGET) {
+                            cutShort = true
+                            break@search
+                        }
                         // The claim only reaches the body, so the head stays wherever the server
                         // might have it — and the answer has to hold for every one of those.
                         val placed = simulate(hit, rotation, sneak, heads.first()) ?: continue
@@ -312,6 +327,10 @@ object Aligner {
                         val otherHeads = (heads + rotation.yaw).distinct().drop(1)
                         if (otherHeads.any { simulate(hit, rotation, sneak, it) != placed }) continue
                         if (placed.block !== wanted.block) continue
+                        if (growsOnFaces(wanted) && strays(placed, wanted)) {
+                            strayed = true
+                            continue
+                        }
 
                         val placement = Placement(hit, rotation, sneak)
                         tried += placement to placed
@@ -329,12 +348,18 @@ object Aligner {
 
             // Only now is turning the head worth it: it means a claim that has to stand for a
             // tick, made ahead of time if the block was seen coming, or waited for if not.
-            if (found == null && required.isNotEmpty()) {
+            if (found == null && required.isNotEmpty() && !cutShort) {
+                // As many again: a chest whose half only its neighbour can decide goes through both to
+                // the end, and one budget for the two called that cut short.
+                val budget = simulations + SIMULATION_BUDGET
                 head@ for (hit in hits) {
                     for (rotation in rotations) {
                         if (heads.all { it == rotation.yaw }) continue
                         for (sneak in sneaks) {
-                            if (simulations >= SIMULATION_BUDGET) break@head
+                            if (simulations >= budget) {
+                                cutShort = true
+                                break@head
+                            }
                             val placed = simulate(hit, rotation, sneak, rotation.yaw) ?: continue
                             producedAnything = true
                             if (placed.block === wanted.block && matches(placed, target, required)) {
@@ -352,6 +377,9 @@ object Aligner {
             player.input.keyPresses = realInput
             Placing.headOverride = null
         }
+
+        // Every way to place it grows on some face the schematic has bare: what it hangs on is not there yet.
+        if (strayed && tried.isEmpty()) return Outcome.Unsolvable(targetPos, wanted, closest = null, hingeOnly = false, unsupported = true)
 
         if (!producedAnything) {
             // Not one candidate produced a state. That is a block which cannot go here at all
@@ -383,9 +411,8 @@ object Aligner {
             // A search the budget cut short never saw everything on offer, so it cannot say what
             // was out of reach: a chained hanging sign looked unreachable while crouching had not
             // been tried yet, and the plain sign went down in its place. Then nothing is given up.
-            val exhausted = simulations >= SIMULATION_BUDGET
-            val reachableSteerable = if (exhausted) steerable else reachable(steerable, tried)
-            if (exhausted) Log.detail("the search for {} at {} ran out of budget; settling for nothing less", wanted, targetPos)
+            val reachableSteerable = if (cutShort) steerable else reachable(steerable, tried)
+            if (cutShort) Log.detail("the search for {} at {} ran out of budget; settling for nothing less", wanted, targetPos)
             val tiers = listOf(
                 steerable,
                 reachableSteerable + reachable(preferred, tried),
@@ -431,13 +458,21 @@ object Aligner {
     /**
      * Whether placing [wanted] here would only add to a block that already matches it.
      *
-     * Only blocks that can be added to get this far — slabs, candles, sea pickles — because nothing
-     * else lets a placement land in a space that is already taken. Whether it is waterlogged is
-     * left out: the schematic's water is not the world's business here.
+     * Only blocks that can be added to get this far — slabs, candles, sea pickles, snow — because
+     * nothing else lets a placement land in a space that is already taken. Whether it is waterlogged
+     * or lit is left out: the schematic's water is not the world's business here. And with more of
+     * them than the schematic has, another is no nearer to it.
      */
-    fun alreadyThere(existing: BlockState, wanted: BlockState): Boolean =
-        !existing.isAir && !existing.canBeReplaced() && existing.block === wanted.block &&
-            sameApartFrom(existing, wanted) { it == BlockStateProperties.WATERLOGGED }
+    fun alreadyThere(existing: BlockState, wanted: BlockState): Boolean {
+        if (existing.isAir || existing.block !== wanted.block) return false
+        val count = TopUp.countOf(wanted)
+        return (count == null || existing.getValue(count) >= wanted.getValue(count)) && TopUp.sameApartFrom(existing, wanted, count)
+    }
+
+    /** The half of a two-block block that the other half brings with it: a door's upper half, a bed's head. */
+    fun isOtherHalf(state: BlockState): Boolean =
+        state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER ||
+            state.hasProperty(BlockStateProperties.BED_PART) && state.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD
 
     /** Whether two states of [b]'s block agree on every property but those [skip] says to leave out. */
     fun sameApartFrom(a: BlockState, b: BlockState, skip: (Property<*>) -> Boolean): Boolean =
@@ -517,6 +552,18 @@ object Aligner {
         val value = BlockStates.read(wanted, property)
         return value is Direction || value is Direction.Axis || property.name in PLACEMENT_PROPERTIES
     }
+
+    /**
+     * Whether [state] is of a block that grows on the faces around it, such as vines or glow lichen. Which it
+     * is on is a property for each face, and a placement only ever adds one, so it can't be asked to match.
+     */
+    private fun growsOnFaces(state: BlockState): Boolean = state.block is VineBlock || state.block is MultifaceBlock
+
+    /** Whether [placed] is on a face that [wanted] is not on. */
+    private fun strays(placed: BlockState, wanted: BlockState): Boolean =
+        placed.properties.any { it is BooleanProperty && it.name in FACES && placed.getValue(it) && !wanted.getValue(it) }
+
+    private val FACES = Direction.entries.map { it.serializedName }.toSet()
 
     private fun matches(placed: BlockState, wanted: BlockState, properties: List<Property<*>>): Boolean =
         properties.all { BlockStates.agree(placed, wanted, it) }

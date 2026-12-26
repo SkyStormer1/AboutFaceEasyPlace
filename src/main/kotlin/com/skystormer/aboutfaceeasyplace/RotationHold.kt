@@ -1,5 +1,6 @@
 package com.skystormer.aboutfaceeasyplace
 
+import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.protocol.Packet
@@ -44,6 +45,9 @@ object RotationHold {
     /** The longest a hold waits for the server's answer before placing anyway. */
     private const val GIVE_UP_TICKS = 10
 
+    /** How often a standing claim is sent again. */
+    private const val REMIND_TICKS = 20
+
     /** Ticks after a held placement during which the server's head may still hold its claim. */
     private const val AFTERMATH_TICKS = 1
 
@@ -68,7 +72,13 @@ object RotationHold {
     private var inForce: Aligner.Rotation? = null
 
     private var aftermath = 0
+
+    /** The yaw of the claim before, while the server's head may still be at it. */
     private var lastClaimYaw: Float? = null
+
+    /** What [ServerTick] is waiting to hear back since that claim was withdrawn, or null, and the ticks since. */
+    private var withdrawnQuestion: Int? = null
+    private var withdrawnTicks = 0
 
     /** Whether the server is being told anything other than the player's own rotation. */
     val claiming: Boolean get() = inForce != null
@@ -104,22 +114,32 @@ object RotationHold {
 
     /**
      * Sets or clears the anticipated claim. Sent at once, and then carried by every movement
-     * report; re-sent each tick too, because a player standing still sends no reports to carry it.
+     * report; sent again now and then too, as vanilla does with the position of a player standing still.
      */
     fun anticipate(rotation: Aligner.Rotation?, player: LocalPlayer, connection: ClientPacketListener) {
         if (held != null) return
         if (rotation == anticipated) {
-            if (rotation != null) anticipatedTicks++
-            rotation?.let { send(it, player, connection) }
+            if (rotation != null && ++anticipatedTicks % REMIND_TICKS == 0) send(rotation, player, connection)
             return
         }
 
-        anticipated?.let { lastClaimYaw = it.yaw }
+        val before = anticipated
         anticipated = rotation
         anticipatedTicks = 0
         inForce = rotation
-        send(rotation ?: Aligner.Rotation(player.yRot, player.xRot), player, connection)
-        anticipatedQuestion = rotation?.let { ServerTick.ask(player, connection, it) }
+        val now = rotation ?: Aligner.Rotation(player.yRot, player.xRot)
+        send(now, player, connection)
+        // One question does for both: once the server has ticked since, its head is at this one, not at the last.
+        val question = ServerTick.ask(player, connection, now)
+        anticipatedQuestion = question.takeIf { rotation != null }
+        if (before != null) withdrawn(before.yaw, question)
+    }
+
+    /** The claim of [yaw] is over: the server's head may be at it until it has ticked, which [question] tells. */
+    private fun withdrawn(yaw: Float, question: Int?) {
+        lastClaimYaw = yaw
+        withdrawnQuestion = question
+        withdrawnTicks = 0
     }
 
     fun begin(
@@ -136,7 +156,12 @@ object RotationHold {
     }
 
     fun tick() {
-        if (aftermath > 0 && --aftermath == 0) lastClaimYaw = null
+        if (aftermath > 0) aftermath--
+        // Without an answer for as long as a hold would wait for one, it is taken to have caught up.
+        if (held == null && lastClaimYaw != null) {
+            withdrawnTicks++
+            if (ServerTick.hasTicked(withdrawnQuestion) || withdrawnTicks >= (if (withdrawnQuestion == null) HOLD_TICKS else GIVE_UP_TICKS)) lastClaimYaw = null
+        }
         val current = held ?: return
         current.ticks++
         val ready = when {
@@ -160,6 +185,10 @@ object RotationHold {
         inForce = null
         aftermath = AFTERMATH_TICKS
         EasyPlaceHook.placeHeld(current.aligned, current.hand)
+        val minecraft = Minecraft.getInstance()
+        val player = minecraft.player ?: return
+        val connection = minecraft.connection ?: return
+        withdrawn(current.aligned.placement.rotation.yaw, ServerTick.ask(player, connection, believed(player)))
     }
 
     /** Called for every packet the client sends; see `ClientCommonPacketListenerImplMixin`. */
@@ -216,5 +245,7 @@ object RotationHold {
         inForce = null
         aftermath = 0
         lastClaimYaw = null
+        withdrawnQuestion = null
+        withdrawnTicks = 0
     }
 }

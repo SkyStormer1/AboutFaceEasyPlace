@@ -25,7 +25,6 @@ import net.minecraft.world.level.material.FluidState
 import net.minecraft.world.phys.shapes.Shapes
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 
 /**
  * Block substitutes: profiles you make ("All glass", "Stone"), each a list of groups of blocks. In a
@@ -56,11 +55,31 @@ object Substitutions {
     class Profile(val id: String, var name: String, val groups: MutableList<Set<Block>> = ArrayList()) {
 
         /**
+         * Blocks of its groups that this game does not have, as with a mod taken out or in an older
+         * Minecraft: by id, for each group they are in. They go where the group goes, and are saved with it.
+         */
+        internal val missing = HashMap<Set<Block>, Set<String>>()
+
+        /** Groups with fewer than two blocks in this game, so none here: all their ids, saved again as they were. */
+        internal val hidden = ArrayList<List<String>>()
+
+        /**
          * Puts [blocks] in as a group, in place of the group at [index] (or as a new one, at the end):
          * any other group sharing a block with it joins it. Fewer than two blocks takes the group away.
          */
-        fun setGroup(index: Int?, blocks: Set<Block>) {
-            val at = if (index != null && index in groups.indices) index.also { groups.removeAt(it) } else groups.size
+        fun setGroup(index: Int?, blocks: Set<Block>) = setGroup(index, blocks, emptySet())
+
+        /** [gone]: the ids in it that this game does not have. */
+        internal fun setGroup(index: Int?, blocks: Set<Block>, gone: Set<String>) {
+            val ids = LinkedHashSet(gone)
+            val at = if (index != null && index in groups.indices) index else groups.size
+            if (at < groups.size) {
+                val before = groups[at]
+                val had = missing[before]
+                removeGroup(at)
+                // With no block of the old group left, it is another group.
+                if (had != null && before.any { it in blocks }) ids += had
+            }
             if (blocks.size < 2) return
             val merged = LinkedHashSet(blocks)
             val iterator = groups.listIterator()
@@ -70,11 +89,25 @@ object Substitutions {
                 val group = iterator.next()
                 if (group.any { it in merged }) {
                     merged += group
+                    missing.remove(group)?.let { ids += it }
                     iterator.remove()
                     if (position < at) removedBefore++
                 }
             }
             groups.add((at - removedBefore).coerceIn(0, groups.size), merged)
+            if (ids.isNotEmpty()) missing[merged] = ids
+        }
+
+        /** Takes the group at [index] away. */
+        fun removeGroup(index: Int) {
+            missing.remove(groups.removeAt(index))
+        }
+
+        /** Takes every group away. */
+        fun clear() {
+            groups.clear()
+            missing.clear()
+            hidden.clear()
         }
     }
 
@@ -82,7 +115,7 @@ object Substitutions {
     data class PlacementChoice(var on: Boolean = false, val off: MutableSet<String> = HashSet())
 
     /** A placement's box, corner to corner. */
-    private class Bounds(val minX: Int, val minY: Int, val minZ: Int, val maxX: Int, val maxY: Int, val maxZ: Int) {
+    private data class Bounds(val minX: Int, val minY: Int, val minZ: Int, val maxX: Int, val maxY: Int, val maxZ: Int) {
         fun contains(x: Int, y: Int, z: Int) = x in minX..maxX && y in minY..maxY && z in minZ..maxZ
     }
 
@@ -97,6 +130,12 @@ object Substitutions {
         var n = profiles.size + 1
         while (profiles.any { it.id == "profile$n" }) n++
         return Profile("profile$n", name).also { profiles += it }
+    }
+
+    /** Takes [profile] away, and out of what placements leave out, as a new one may get its id. */
+    fun remove(profile: Profile) {
+        profiles.remove(profile)
+        choices.values.forEach { it.off.remove(profile.id) }
     }
 
     private val GSON = GsonBuilder().setPrettyPrinting().create()
@@ -155,6 +194,8 @@ object Substitutions {
         val minecraft = Minecraft.getInstance()
         val client = minecraft.level?.getBlockState(pos) ?: return schematic
         if (matches(pos.x, pos.y, pos.z, schematic, client)) return client
+        // Its own block is there already: a substitute in your hand is no reason to ask for that instead.
+        if (client.block === schematic.block) return schematic
         val player = minecraft.player ?: return schematic
         heldSubstitute(pos, schematic, player)?.let { return it }
         if (has(player, schematic.block)) return schematic
@@ -175,6 +216,7 @@ object Substitutions {
             val minecraft = Minecraft.getInstance()
             val client = minecraft.level?.getBlockState(pos) ?: return state
             if (matches(pos.x, pos.y, pos.z, state, client)) return client
+            if (client.block === state.block) return state
             val player = minecraft.player ?: return state
             return heldSubstitute(pos, state, player)
                 ?: Stripping.toPlace(state, player)?.takeIf { it.block === heldBlock(player) }
@@ -198,8 +240,9 @@ object Substitutions {
 
     /** [state] as the block in your hand, when that is an allowed substitute for it at [pos]. */
     private fun heldSubstitute(pos: BlockPos, state: BlockState, player: Player): BlockState? {
-        val held = heldBlock(player) ?: return null
-        return if (held in substitutesAt(pos, state) && fits(state, held)) substituted(state, held) else null
+        val held = player.mainHandItem.item as? BlockItem ?: return null
+        // By the item, as one item places several: a sign's its wall sign too, a torch's the wall torch.
+        return substitutesAt(pos, state).firstOrNull { it.asItem() === held && fits(state, it) }?.let { substituted(state, it) }
     }
 
     /** Whether the two take up the same space: a full block for a full block, a stair for a stair facing the same way. */
@@ -229,8 +272,8 @@ object Substitutions {
     fun has(player: Player, block: Block): Boolean {
         if (player.hasInfiniteMaterials()) return true
         val inventory = player.inventory
-        return (player.offhandItem.item as? BlockItem)?.block === block ||
-            (0 until Inventory.INVENTORY_SIZE).any { (inventory.getItem(it).item as? BlockItem)?.block === block }
+        val item = block.asItem() as? BlockItem ?: return false
+        return player.offhandItem.item === item || (0 until Inventory.INVENTORY_SIZE).any { inventory.getItem(it).item === item }
     }
 
     // ---- Placements ----
@@ -267,7 +310,6 @@ object Substitutions {
         save()
         tables.clear()
         refresh()
-        redraw()
     }
 
     /** Called every client tick; the snapshot follows placements that are added, moved or removed. */
@@ -279,7 +321,8 @@ object Substitutions {
     private fun refresh() {
         try {
             val out = ArrayList<Area>()
-            for (placement in placements()) {
+            // The master switch is for these too.
+            for (placement in if (Config.enabled) placements() else emptyList()) {
                 if (!placement.isEnabled) continue
                 val choice = choices[keyOf(placement)] ?: continue
                 if (!choice.on) continue
@@ -287,7 +330,10 @@ object Substitutions {
                 val table = tables.getOrPut(choice.off.toSet()) { substitutesTable(choice.off) }
                 boxesOf(placement).forEach { out += Area(it, table) }
             }
+            val before = areas
             areas = out
+            // A placement moved, came or went, or the switch was used: what was drawn before no longer holds.
+            if (before.map { it.box to it.substitutes } != out.map { it.box to it.substitutes }) redraw()
         } catch (e: LinkageError) {
             standDown(e)
         } catch (e: RuntimeException) {
@@ -362,7 +408,12 @@ object Substitutions {
             json.getAsJsonArray("profiles")?.forEach { e ->
                 val o = e.asJsonObject
                 val profile = Profile(o.get("id").asString, o.get("name")?.asString ?: "Profile")
-                o.getAsJsonArray("groups")?.forEach { group -> profile.setGroup(null, blocksOf(group.asJsonArray)) }
+                o.getAsJsonArray("groups")?.forEach { group ->
+                    val blocks = blocksOf(group.asJsonArray)
+                    val ids = group.asJsonArray.map { it.asString }
+                    val unknown = ids.filterTo(LinkedHashSet()) { blockOf(it) == null }
+                    if (blocks.size < 2 && unknown.isNotEmpty()) profile.hidden += ids else profile.setGroup(null, blocks, unknown)
+                }
                 profiles += profile
             }
             json.getAsJsonObject("placements")?.entrySet()?.forEach { (key, value) ->
@@ -376,9 +427,7 @@ object Substitutions {
             // Kept beside it, because the next save would otherwise write over all those profiles.
             profiles.clear()
             choices.clear()
-            val kept = path.resolveSibling("${path.fileName}.broken")
-            runCatching { Files.move(path, kept, StandardCopyOption.REPLACE_EXISTING) }
-            Log.warn("could not read {}; starting with no substitutes, and kept it as {}. ({})", path, kept.fileName, e.toString())
+            Log.warn("could not read {}; starting with no substitutes, and kept it as {}. ({})", path, SettingsFile.keepAside(path)?.fileName, e.toString())
         }
     }
 
@@ -398,7 +447,6 @@ object Substitutions {
     fun save() {
         val path = file
         try {
-            Files.createDirectories(path.parent)
             val json = JsonObject()
             json.add("profiles", JsonArray().also { array ->
                 profiles.forEach { profile ->
@@ -406,7 +454,10 @@ object Substitutions {
                         addProperty("id", profile.id)
                         addProperty("name", profile.name)
                         add("groups", JsonArray().also { groups ->
-                            profile.groups.forEach { group -> groups.add(JsonArray().also { a -> group.forEach { a.add(idOf(it)) } }) }
+                            profile.groups.forEach { group ->
+                                groups.add(JsonArray().also { a -> (group.map(::idOf) + profile.missing[group].orEmpty()).forEach(a::add) })
+                            }
+                            profile.hidden.forEach { ids -> groups.add(JsonArray().also { a -> ids.forEach(a::add) }) }
                         })
                     })
                 }
@@ -420,10 +471,7 @@ object Substitutions {
                     })
                 }
             })
-            // Written beside it and moved over, so a crash mid-write cannot cost the old file.
-            val temp = path.resolveSibling("${path.fileName}.tmp")
-            Files.writeString(temp, GSON.toJson(json))
-            Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            SettingsFile.write(path, GSON.toJson(json))
         } catch (e: Exception) {
             Log.warn("could not write {}. ({})", path, e.toString())
         }

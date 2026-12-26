@@ -176,7 +176,7 @@ public class AxisBlocksGameTest implements FabricClientGameTest {
     }
 
     /** A schematic with nothing in it but [state] at [at]. */
-    private static BlockGetter only(BlockPos at, BlockState state) {
+    static BlockGetter only(BlockPos at, BlockState state) {
         return new BlockGetter() {
             @Override
             public BlockState getBlockState(BlockPos pos) {
@@ -207,15 +207,20 @@ public class AxisBlocksGameTest implements FabricClientGameTest {
 
     /** Stands in front of x, z, looks at it and asks Litematica's Easy Place to place there. */
     static void place(ClientGameTestContext context, TestServerContext server, int x, int z, boolean postRewrite) {
+        place(context, server, x, z, postRewrite, 30);
+    }
+
+    /** The same, looking down by [pitch] degrees: 30 reaches the foot of the block, 21 its upper half. */
+    static void place(ClientGameTestContext context, TestServerContext server, int x, int z, boolean postRewrite, int pitch) {
         context.runOnClient(c -> {
             Configs.Generic.EASY_PLACE_MODE.setBooleanValue(true);
             Configs.Generic.EASY_PLACE_POST_REWRITE.setBooleanValue(postRewrite);
         });
-        server.runCommand("tp @a " + (x + 0.5) + " " + Y + " " + (z - 2.5) + " 0 30");
+        server.runCommand("tp @a " + (x + 0.5) + " " + Y + " " + (z - 2.5) + " 0 " + pitch);
         context.waitTicks(10);
         context.runOnClient(c -> {
             c.player.setYRot(0);
-            c.player.setXRot(30);
+            c.player.setXRot(pitch);
             if (postRewrite) {
                 EasyPlaceUtils.setHandling(false);
                 EasyPlaceUtils.handleEasyPlaceWithMessage();

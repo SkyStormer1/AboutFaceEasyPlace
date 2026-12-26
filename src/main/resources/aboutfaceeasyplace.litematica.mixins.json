@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "package": "com.skystormer.aboutfaceeasyplace.mixin",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "client": [
+    "LitematicaChunkRendererMixin",
+    "LitematicaEasyPlaceUtilsMixin",
+    "LitematicaPlacementScreenMixin",
+    "LitematicaVerifierMixin",
+    "LitematicaWorldUtilsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -100,9 +100,11 @@ object TopUp {
         Log.detail("not adding to the block at {}: {}", pos, why)
     }
 
-    private fun countOf(state: BlockState): IntegerProperty? = COUNTS.firstOrNull { state.hasProperty(it) }
+    /** The property that says how many of the block are in its space, for one that comes in several. */
+    fun countOf(state: BlockState): IntegerProperty? = COUNTS.firstOrNull { state.hasProperty(it) }
 
-    private fun sameApartFrom(a: BlockState, b: BlockState, count: IntegerProperty): Boolean =
+    /** Whether the two agree on all but [count], water and being lit. */
+    fun sameApartFrom(a: BlockState, b: BlockState, count: IntegerProperty?): Boolean =
         Aligner.sameApartFrom(a, b) { it == count || it in IGNORED }
 
     private fun handHolding(player: LocalPlayer, wanted: BlockState): InteractionHand? {

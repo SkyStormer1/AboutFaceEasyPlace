@@ -35,8 +35,9 @@
 
 > [!WARNING]
 > **This may trigger anti-cheat.** To get a block placed the right way round, the mod tells the
-> server you are looking somewhere you are not — briefly, and only for the placement — and makes the
-> clicks that set a repeater or open a door straight after placing it. Every packet is one a player
+> server you are looking somewhere you are not — for the moment of the placement, and for a piston,
+> observer or the like already while you look at where it goes — and makes the clicks that set a
+> repeater or open a door straight after placing it. Every packet is one a player
 > could send, and a plain vanilla server accepts all of them, but a server running an anti-cheat
 > plugin may see snap rotations or fast clicks and flag, kick or ban you. **Check a server's rules
 > before using it there.**
@@ -62,8 +63,9 @@ camera never moves.
 - **Hanging signs**, hanging from a ceiling or mounted on a wall, including the chained style.
 - **Candles, sea pickles, turtle eggs, petals, leaf litter and snow layers** are added to, one at a
   time while you hold Easy Place, until there are as many as the schematic has.
-- **Double slabs** go down as two halves, and a finished slab or candle is never added to by a
-  stray click.
+- **Double slabs** go down as two halves, and a finished slab, candle or snow layer is never added to
+  by a stray click.
+- **Vines and glow lichen** only go on a side the schematic has them on.
 - **Spigot and Paper servers.** These drop clicks that arrive too close together, so the uses a
   note block needs go out a few at a time, each batch once the server has answered the last.
 - **No containers opened by accident.** A click that would open a dropper or chest underneath a
@@ -88,6 +90,7 @@ floor is not built yet: it waits for it rather than going on some other surface.
   block behind it, even though it survives the wall being removed later.
 - **A door's hinge next to another door.** The doors beside it decide it. If one is skipped with
   *"the door beside it decides its hinge"*, place that door before its neighbour.
+- **A copper golem statue's pose.** It is placed facing the right way, but its pose is left for you.
 - **Powered state.** Whether something is powered comes from the circuit, not the placement.
 - **Note blocks are slow on Spigot and Paper.** Those servers throw away clicks that arrive too
   close together, and a high note takes up to 24 of them. So they go out three at a time, waiting
@@ -135,7 +138,7 @@ Settings are behind Mod Menu's cog, or in `config/aboutfaceeasyplace.json`:
 
 | Setting | Default | |
 |:--|:--:|:--|
-| **Align Easy Place orientation** | on | The master switch. Also on a keybind (unbound by default) under *Controls*. |
+| **Align Easy Place orientation** | on | The master switch, also for block substitutes and stripping. Also on a keybind (unbound by default) under *Controls*. |
 | **Skip blocks that cannot be aligned** | on | Off places them anyway, facing however they come out. |
 | **Show action bar messages** | on | The occasional note about a skipped block. |
 | **Log every placement** | off | One log line per steered placement, and a warning if the server disagreed with it. Worth turning on before reporting a problem. |
@@ -159,7 +162,9 @@ place of the schematic's: **Block substitutes…** in the settings.
 - **Per placement** — in Litematica's own settings for a placement (Schematic Placements →
   Configure), **Substitutes** at the top right switches them on (off until you do), and **…** picks
   which profiles that placement uses. The same is on the Block substitutes screen for every
-  placement loaded, and the switch on a keybind (unbound by default).
+  placement loaded, and the switch on a keybind (unbound by default). A placement is known by its
+  schematic's file and its own name: give two of the same schematic different names to switch
+  them apart.
 
 Where substitutes are on, a substitute counts as the right block: the schematic verifier calls it
 correct, the overlay shows nothing to do, and Easy Place leaves it alone. Where nothing is placed

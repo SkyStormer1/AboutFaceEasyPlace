@@ -51,6 +51,10 @@ object Stripping {
         /** Ticks since the last click; starts full, so the first click need not wait. */
         var quiet: Int = RETRY_TICKS,
         var clicks: Int = 0,
+        /** The number of the last click, which the server says when it has handled it ([ServerTick]). */
+        var asked: Int? = null,
+        /** Ticks since it did. */
+        var answered: Int = 0,
     )
 
     private val expected = ArrayList<Expected>()
@@ -101,8 +105,12 @@ object Stripping {
         while (entries.hasNext()) {
             val entry = entries.next()
             entry.ticks++
+            if (ServerTick.hasTicked(entry.asked)) entry.answered++
             val block = level.getBlockState(entry.pos).block
-            if (block === entry.stripped) {
+            if (block === entry.stripped && pending(entry)) {
+                // The client shows it stripped before the server has said so, and may have to take it back.
+                continue
+            } else if (block === entry.stripped) {
                 Log.detail("stripped {} at {} with {} click(s)", entry.source.descriptionId, entry.pos, entry.clicks)
                 entries.remove()
             } else if (block !== entry.source) {
@@ -115,8 +123,13 @@ object Stripping {
                 if (entry.clicks >= MAX_CLICKS) {
                     Log.warn("{} at {} is still not stripped after {} clicks with an axe", entry.source.descriptionId, entry.pos, entry.clicks)
                     entries.remove()
-                } else if (strip(minecraft, player, entry.pos)) {
+                } else if (axeSlot(player) != null && axeSlot(player, unanswered()) == null) {
+                    // Its last uses are already spoken for by clicks the server has not answered yet.
+                    entry.quiet = RETRY_TICKS
+                } else if (strip(minecraft, player, entry.pos, unanswered())) {
                     entry.clicks++
+                    entry.asked = ServerTick.latest(player)
+                    entry.answered = 0
                     entry.quiet = 0
                 } else {
                     Log.detail("no axe left to strip {} at {} with", entry.source.descriptionId, entry.pos)
@@ -127,10 +140,10 @@ object Stripping {
     }
 
     /** One click on [pos] with an axe in the main hand, wherever in the inventory it is kept; false with no axe. */
-    private fun strip(minecraft: Minecraft, player: LocalPlayer, pos: BlockPos): Boolean {
+    private fun strip(minecraft: Minecraft, player: LocalPlayer, pos: BlockPos, unanswered: Int): Boolean {
         val gameMode = minecraft.gameMode ?: return false
         val connection = minecraft.connection ?: return false
-        val slot = axeSlot(player) ?: return false
+        val slot = axeSlot(player, unanswered) ?: return false
         val inventory = player.inventory
         val selected = inventory.selectedSlot
         // A shield in the other hand stops an axe stripping, unless the player is crouching.
@@ -151,20 +164,29 @@ object Stripping {
         return true
     }
 
-    /** Where the axe to use is: the one in the hand if that will do, or else the first in the inventory. */
-    private fun axeSlot(player: LocalPlayer): Int? {
+    /** Whether the last click is not answered yet. The axe's wear comes right after the answer, so that has a tick to arrive. */
+    private fun pending(entry: Expected): Boolean = entry.clicks > 0 && entry.answered < 2
+
+    /** Clicks not answered yet, whose use of the axe is not counted on it. One answered is, or was refused and cost nothing. */
+    private fun unanswered(): Int = expected.count(::pending)
+
+    /**
+     * Where the axe to use is: the one in the hand if that will do, or else the first in the inventory.
+     * Of its uses [spoken] are taken already.
+     */
+    private fun axeSlot(player: LocalPlayer, spoken: Int = 0): Int? {
         val inventory = player.inventory
-        if (usableAxe(inventory.getItem(inventory.selectedSlot))) return inventory.selectedSlot
-        return (0 until Inventory.INVENTORY_SIZE).firstOrNull { usableAxe(inventory.getItem(it)) }
+        if (usableAxe(inventory.getItem(inventory.selectedSlot), spoken)) return inventory.selectedSlot
+        return (0 until Inventory.INVENTORY_SIZE).firstOrNull { usableAxe(inventory.getItem(it), spoken) }
     }
 
-    private fun usableAxe(stack: ItemStack): Boolean =
+    private fun usableAxe(stack: ItemStack, spoken: Int): Boolean =
         //? if >=26.3 {
         stack.get(DataComponents.BLOCK_TRANSFORMER)?.`is`(BlockTransformers.AXE) == true &&
         //?} else {
         /*stack.item is AxeItem &&
         *///?}
-            (!stack.isDamageableItem || stack.damageValue < stack.maxDamage - 1)
+            (!stack.isDamageableItem || stack.damageValue + spoken < stack.maxDamage - 1)
 
     fun forget() = expected.clear()
 }

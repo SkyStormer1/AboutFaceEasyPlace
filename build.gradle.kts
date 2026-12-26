@@ -95,7 +95,7 @@ tasks.processResources {
     val properties = resourceProperties
     inputs.properties(properties)
     filesMatching("fabric.mod.json") { expand(properties) }
-    filesMatching("aboutfaceeasyplace.mixins.json") { expand(properties) }
+    filesMatching("*.mixins.json") { expand(properties) }
 }
 
 tasks.jar {
