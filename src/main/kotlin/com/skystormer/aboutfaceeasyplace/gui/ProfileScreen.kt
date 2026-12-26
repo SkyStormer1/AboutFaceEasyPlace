@@ -20,7 +20,7 @@ class ProfileScreen(parent: Screen?, private val profile: Substitutions.Profile)
         get() = Component.translatable("gui.aboutfaceeasyplace.profile.reset").string
 
     override fun resetToDefaults() {
-        profile.groups.clear()
+        profile.clear()
         Substitutions.changed()
     }
 
@@ -44,7 +44,7 @@ class ProfileScreen(parent: Screen?, private val profile: Substitutions.Profile)
                 .tooltip(Tooltip.create(SubstitutionsScreen.details(group)))
                 .build())
             addRenderableWidget(SubstitutionsScreen.deleteButton(left + WIDTH - remove, y, remove) {
-                profile.groups.removeAt(index)
+                profile.removeGroup(index)
                 Substitutions.changed()
                 rebuildWidgets()
             })

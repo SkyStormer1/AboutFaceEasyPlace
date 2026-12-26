@@ -44,7 +44,7 @@ public class StrippingGameTest implements FabricClientGameTest {
 
     private static final Logger LOG = LoggerFactory.getLogger("StrippingGameTest");
     private static final int Y = 100;
-    private static final int ROWS = 7;
+    private static final int ROWS = 8;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -84,7 +84,7 @@ public class StrippingGameTest implements FabricClientGameTest {
                 //?} else {
                 /*Blocks.STRIPPED_CHERRY_WOOD, Blocks.STRIPPED_OAK_LOG, Blocks.STRIPPED_CRIMSON_HYPHAE, Blocks.STRIPPED_CHERRY_WOOD,
                 *///?}
-                Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_BIRCH_WOOD,
+                Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_BIRCH_WOOD, Blocks.STRIPPED_OAK_WOOD,
         };
         context.runOnClient(c -> {
             BlockPos origin = new BlockPos(0, Y, 0);
@@ -138,6 +138,22 @@ public class StrippingGameTest implements FabricClientGameTest {
         // An axe with one use left (an iron axe has 250).
         give(context, server, "give @a oak_wood 16", "give @a iron_axe[damage=249]");
         row(context, server, 5, wanted[5], false, failures);
+
+        // An axe with two uses left, whose first click the server refuses: that one cost nothing, so it clicks again.
+        java.util.concurrent.atomic.AtomicInteger refuse = new java.util.concurrent.atomic.AtomicInteger(1);
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+                !level.isClientSide() && player.getItemInHand(hand).is(net.minecraft.world.item.Items.IRON_AXE) && refuse.getAndDecrement() > 0
+                        ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
+        give(context, server, "give @a oak_wood 16", "give @a iron_axe[damage=248]");
+        AxisBlocksGameTest.place(context, server, 0, 7 * 4, false);
+        AxisBlocksGameTest.place(context, server, 2, 7 * 4, false);
+        context.waitTicks(80);
+        int last = context.computeOnClient(c -> damageOfFirstAxe(c.player));
+        LOG.info("axe damage after two logs with one use to spare: {} (want 249)", last);
+        if (last != 249) failures.add("axe damage after two logs with one use to spare: " + last + ", wanted 249");
+        Block again = server.computeOnServer(s -> s.overworld().getBlockState(new BlockPos(0, Y, 7 * 4)).getBlock());
+        LOG.info("after a refused click: {} with {} refusals left", again, refuse.get());
+        if (again != Blocks.STRIPPED_OAK_WOOD || refuse.get() >= 1) failures.add("not stripped after a refused click: " + again + ", refusals left " + refuse.get());
 
         // The unstripped block an allowed substitute: it stays as it is, and the axe is left alone.
         context.runOnClient(c -> {

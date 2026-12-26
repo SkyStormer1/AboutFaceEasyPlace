@@ -56,16 +56,30 @@ object Substitutions {
 
         /**
          * Blocks of its groups that this game does not have, as with a mod taken out or in an older
-         * Minecraft: by id, each with the blocks it was in a group with. Saved again as they were.
+         * Minecraft: by id, for each group they are in. They go where the group goes, and are saved with it.
          */
-        internal val missing = ArrayList<Pair<Set<Block>, List<String>>>()
+        internal val missing = HashMap<Set<Block>, Set<String>>()
+
+        /** Groups with fewer than two blocks in this game, so none here: all their ids, saved again as they were. */
+        internal val hidden = ArrayList<List<String>>()
 
         /**
          * Puts [blocks] in as a group, in place of the group at [index] (or as a new one, at the end):
          * any other group sharing a block with it joins it. Fewer than two blocks takes the group away.
          */
-        fun setGroup(index: Int?, blocks: Set<Block>) {
-            val at = if (index != null && index in groups.indices) index.also { groups.removeAt(it) } else groups.size
+        fun setGroup(index: Int?, blocks: Set<Block>) = setGroup(index, blocks, emptySet())
+
+        /** [gone]: the ids in it that this game does not have. */
+        internal fun setGroup(index: Int?, blocks: Set<Block>, gone: Set<String>) {
+            val ids = LinkedHashSet(gone)
+            val at = if (index != null && index in groups.indices) index else groups.size
+            if (at < groups.size) {
+                val before = groups[at]
+                val had = missing[before]
+                removeGroup(at)
+                // With no block of the old group left, it is another group.
+                if (had != null && before.any { it in blocks }) ids += had
+            }
             if (blocks.size < 2) return
             val merged = LinkedHashSet(blocks)
             val iterator = groups.listIterator()
@@ -75,11 +89,25 @@ object Substitutions {
                 val group = iterator.next()
                 if (group.any { it in merged }) {
                     merged += group
+                    missing.remove(group)?.let { ids += it }
                     iterator.remove()
                     if (position < at) removedBefore++
                 }
             }
             groups.add((at - removedBefore).coerceIn(0, groups.size), merged)
+            if (ids.isNotEmpty()) missing[merged] = ids
+        }
+
+        /** Takes the group at [index] away. */
+        fun removeGroup(index: Int) {
+            missing.remove(groups.removeAt(index))
+        }
+
+        /** Takes every group away. */
+        fun clear() {
+            groups.clear()
+            missing.clear()
+            hidden.clear()
         }
     }
 
@@ -382,9 +410,9 @@ object Substitutions {
                 val profile = Profile(o.get("id").asString, o.get("name")?.asString ?: "Profile")
                 o.getAsJsonArray("groups")?.forEach { group ->
                     val blocks = blocksOf(group.asJsonArray)
-                    val unknown = group.asJsonArray.map { it.asString }.filter { blockOf(it) == null }
-                    if (unknown.isNotEmpty()) profile.missing += blocks to unknown
-                    profile.setGroup(null, blocks)
+                    val ids = group.asJsonArray.map { it.asString }
+                    val unknown = ids.filterTo(LinkedHashSet()) { blockOf(it) == null }
+                    if (blocks.size < 2 && unknown.isNotEmpty()) profile.hidden += ids else profile.setGroup(null, blocks, unknown)
                 }
                 profiles += profile
             }
@@ -427,13 +455,9 @@ object Substitutions {
                         addProperty("name", profile.name)
                         add("groups", JsonArray().also { groups ->
                             profile.groups.forEach { group ->
-                                val gone = profile.missing.filter { (with, _) -> with.any { it in group } }.flatMap { it.second }
-                                groups.add(JsonArray().also { a -> (group.map(::idOf) + gone).distinct().forEach(a::add) })
+                                groups.add(JsonArray().also { a -> (group.map(::idOf) + profile.missing[group].orEmpty()).forEach(a::add) })
                             }
-                            // Those left with fewer than two blocks here are no group now, but were.
-                            profile.missing.filter { (with, _) -> profile.groups.none { group -> with.any { it in group } } }.forEach { (with, gone) ->
-                                groups.add(JsonArray().also { a -> (with.map(::idOf) + gone).forEach(a::add) })
-                            }
+                            profile.hidden.forEach { ids -> groups.add(JsonArray().also { a -> ids.forEach(a::add) }) }
                         })
                     })
                 }

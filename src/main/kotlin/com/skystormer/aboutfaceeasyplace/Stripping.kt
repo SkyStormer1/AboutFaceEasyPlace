@@ -51,6 +51,10 @@ object Stripping {
         /** Ticks since the last click; starts full, so the first click need not wait. */
         var quiet: Int = RETRY_TICKS,
         var clicks: Int = 0,
+        /** The number of the last click, which the server says when it has handled it ([ServerTick]). */
+        var asked: Int? = null,
+        /** Ticks since it did. */
+        var answered: Int = 0,
     )
 
     private val expected = ArrayList<Expected>()
@@ -101,8 +105,12 @@ object Stripping {
         while (entries.hasNext()) {
             val entry = entries.next()
             entry.ticks++
+            if (ServerTick.hasTicked(entry.asked)) entry.answered++
             val block = level.getBlockState(entry.pos).block
-            if (block === entry.stripped) {
+            if (block === entry.stripped && pending(entry)) {
+                // The client shows it stripped before the server has said so, and may have to take it back.
+                continue
+            } else if (block === entry.stripped) {
                 Log.detail("stripped {} at {} with {} click(s)", entry.source.descriptionId, entry.pos, entry.clicks)
                 entries.remove()
             } else if (block !== entry.source) {
@@ -115,11 +123,13 @@ object Stripping {
                 if (entry.clicks >= MAX_CLICKS) {
                     Log.warn("{} at {} is still not stripped after {} clicks with an axe", entry.source.descriptionId, entry.pos, entry.clicks)
                     entries.remove()
-                } else if (axeSlot(player) != null && axeSlot(player, unanswered(level)) == null) {
+                } else if (axeSlot(player) != null && axeSlot(player, unanswered()) == null) {
                     // Its last uses are already spoken for by clicks the server has not answered yet.
                     entry.quiet = RETRY_TICKS
-                } else if (strip(minecraft, player, entry.pos, unanswered(level))) {
+                } else if (strip(minecraft, player, entry.pos, unanswered())) {
                     entry.clicks++
+                    entry.asked = ServerTick.latest(player)
+                    entry.answered = 0
                     entry.quiet = 0
                 } else {
                     Log.detail("no axe left to strip {} at {} with", entry.source.descriptionId, entry.pos)
@@ -154,9 +164,11 @@ object Stripping {
         return true
     }
 
-    /** Clicks made that have not stripped their block yet: only then is the use they cost counted on the axe. */
-    private fun unanswered(level: net.minecraft.world.level.Level): Int =
-        expected.count { it.clicks > 0 && level.getBlockState(it.pos).block === it.source }
+    /** Whether the last click is not answered yet. The axe's wear comes right after the answer, so that has a tick to arrive. */
+    private fun pending(entry: Expected): Boolean = entry.clicks > 0 && entry.answered < 2
+
+    /** Clicks not answered yet, whose use of the axe is not counted on it. One answered is, or was refused and cost nothing. */
+    private fun unanswered(): Int = expected.count(::pending)
 
     /**
      * Where the axe to use is: the one in the hand if that will do, or else the first in the inventory.
